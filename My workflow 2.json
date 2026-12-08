@@ -1,0 +1,659 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "id": "b5ba5322-9176-4e5b-8a75-62f2d9ac7f9f",
+      "name": "Telegram Trigger",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "82172c1f-89b0-4ef3-8d7b-7e8ee9a50372",
+      "credentials": {
+        "telegramApi": {
+          "id": "TA85d1OfUvHbQtYE",
+          "name": "account3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ ($json.message.text || '').trim().toLowerCase() === 'approve' || (!!$json.message.reply_to_message && ($json.message.text || '').toLowerCase().includes('approve')) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "8c9c6aa0-ad1e-486b-b11b-9e2c496f9994",
+      "name": "Is Approval?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o",
+          "cachedResultName": "telegram spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pending_Drafts"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Chat_ID",
+              "lookupValue": "={{ $json.message.chat.id }}"
+            },
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Pending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "77f12f37-1260-4677-9efd-aa1ccfa00baa",
+      "name": "Get Pending Draft",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        32
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gj1bBtRduIslr5dr",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pick the draft to approve: the replied-to draft, or the latest pending one in this chat\nconst msg = $('Telegram Trigger').first().json.message;\nconst replyId = msg.reply_to_message ? msg.reply_to_message.message_id : null;\nconst rows = $input.all().map(i => i.json).filter(r => r.Status === 'Pending' && r.Message_ID !== undefined && r.Message_ID !== '');\nlet draft;\nif (replyId) {\n  draft = rows.find(r => String(r.Message_ID) === String(replyId));\n} else {\n  draft = rows.sort((a, b) => (a.row_number || 0) - (b.row_number || 0))[rows.length - 1];\n}\nif (!draft) return [];\nconst today = new Date();\n\nconst addDays = (days) => {\n  const d = new Date(today);\n  d.setDate(d.getDate() + days);\n  return d.toISOString().split('T')[0]; // YYYY-MM-DD\n};\n\nreturn [\n  { json: { Scheduled_Date: addDays(1), Platform: 'LinkedIn', Content: draft.LinkedIn_Post, Status: 'Scheduled', Source_Message_ID: draft.Message_ID } },\n  { json: { Scheduled_Date: addDays(2), Platform: 'Twitter/X', Content: draft.Twitter_Thread, Status: 'Scheduled', Source_Message_ID: draft.Message_ID } },\n  { json: { Scheduled_Date: addDays(3), Platform: 'Instagram', Content: draft.Instagram_Caption, Status: 'Scheduled', Source_Message_ID: draft.Message_ID } }\n];"
+      },
+      "id": "7934add5-d1d3-49a3-aeb3-519d69743476",
+      "name": "Build Calendar Rows",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o",
+          "cachedResultName": "telegram spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Publishing_Calendar"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Scheduled_Date": "={{ $json.Scheduled_Date }}",
+            "Platform": "={{ $json.Platform }}",
+            "Content": "={{ $json.Content }}",
+            "Status": "={{ $json.Status }}"
+          },
+          "schema": [
+            {
+              "id": "Scheduled_Date",
+              "displayName": "Scheduled_Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Platform",
+              "displayName": "Platform",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Content",
+              "displayName": "Content",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "3214bed5-8616-4763-9a0f-f41c1b49451f",
+      "name": "Add to Publishing Calendar",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        48
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gj1bBtRduIslr5dr",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o",
+          "cachedResultName": "telegram spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pending_Drafts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Message_ID": "={{ $('Build Calendar Rows').first().json.Source_Message_ID }}",
+            "Status": "Approved"
+          },
+          "matchingColumns": [
+            "Message_ID"
+          ],
+          "schema": [
+            {
+              "id": "Message_ID",
+              "displayName": "Message_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0319313e-886a-4165-98a7-f87e4f40b78e",
+      "name": "Mark Draft Approved",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1024,
+        304
+      ],
+      "executeOnce": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gj1bBtRduIslr5dr",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert social media strategist. Based on the user's brief below, generate three platform-specific drafts.\n\nBrief: {{ $json.message.text }}\n\nKeep the combined length of all three drafts under 3,500 characters.\n\nReturn ONLY a valid JSON object, with no markdown formatting or extra text. It must have exactly these three string keys:\n- \"linkedin\": A well-structured LinkedIn post with a strong hook, line breaks, and 3-5 relevant hashtags.\n- \"twitter_thread\": A 3-to-5 tweet thread separated by '---'. Keep each tweet under 280 characters.\n- \"instagram\": An engaging Instagram caption with a call-to-action and a block of 10-15 hashtags.",
+        "batching": {}
+      },
+      "id": "87e344a3-5fb8-49b5-8c5b-cf1c9c02a8dd",
+      "name": "Generate Drafts",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        496,
+        320
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {
+          "maxTokensToSample": 4096,
+          "temperature": 0.7
+        }
+      },
+      "id": "bd979fb5-c425-4ca8-a0e7-33639a74c305",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        576,
+        544
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "nn5igAJ3iIPZSTkB",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "linkedin",
+              "type": "string",
+              "value": "={{ JSON.parse(($json.text || '').replace(/```json|```/g, '').trim()).linkedin }}"
+            },
+            {
+              "id": "p2",
+              "name": "twitter_thread",
+              "type": "string",
+              "value": "={{ JSON.parse(($json.text || '').replace(/```json|```/g, '').trim()).twitter_thread }}"
+            },
+            {
+              "id": "p3",
+              "name": "instagram",
+              "type": "string",
+              "value": "={{ JSON.parse(($json.text || '').replace(/```json|```/g, '').trim()).instagram }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "38bceefa-dbba-42c0-ab01-f734950a5402",
+      "name": "Parse Drafts",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        848,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "=📝 <b>DRAFTS READY FOR REVIEW</b>\n<i>(Send \"APPROVE\" to schedule these drafts)</i>\n\n<b>1️⃣ LINKEDIN</b>\n{{ $json.linkedin.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n\n<b>2️⃣ TWITTER / X THREAD</b>\n{{ $json.twitter_thread.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}\n\n<b>3️⃣ INSTAGRAM</b>\n{{ $json.instagram.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "6fc6cfbc-2bbb-41d8-9056-8bb6233b019e",
+      "name": "Send Drafts for Review",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1024,
+        224
+      ],
+      "webhookId": "8f5c464d-6c6c-48af-ba26-5477a7fb30a5",
+      "credentials": {
+        "telegramApi": {
+          "id": "TA85d1OfUvHbQtYE",
+          "name": "account3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o",
+          "cachedResultName": "telegram spreadsheet",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1ZMXDn9CT6iz4st9UKmPgBJCvpUuo5vu_ZOd5K5SOy2o/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pending_Drafts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Message_ID": "={{ $json.result.message_id }}",
+            "Chat_ID": "={{ $json.result.chat.id }}",
+            "Original_Brief": "={{ $('Telegram Trigger').item.json.message.text }}",
+            "LinkedIn_Post": "={{ $('Parse Drafts').item.json.linkedin }}",
+            "Twitter_Thread": "={{ $('Parse Drafts').item.json.twitter_thread }}",
+            "Instagram_Caption": "={{ $('Parse Drafts').item.json.instagram }}",
+            "Status": "Pending"
+          },
+          "schema": [
+            {
+              "id": "Message_ID",
+              "displayName": "Message_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Chat_ID",
+              "displayName": "Chat_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Original_Brief",
+              "displayName": "Original_Brief",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "LinkedIn_Post",
+              "displayName": "LinkedIn_Post",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Twitter_Thread",
+              "displayName": "Twitter_Thread",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Instagram_Caption",
+              "displayName": "Instagram_Caption",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6c5af7cb-22ea-4d40-907c-a053800a0333",
+      "name": "Save Pending Draft",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1248,
+        224
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "gj1bBtRduIslr5dr",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "=⚠️ Content generation failed. Here is your original brief so you can retry:\n\n\"{{ $('Telegram Trigger').item.json.message.text }}\"",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "id": "18a2f48e-7549-4502-8104-53db5a023ed4",
+      "name": "Notify Generation Failed",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        848,
+        416
+      ],
+      "webhookId": "0a294930-90e1-48c2-8819-3209242bbbca",
+      "credentials": {
+        "telegramApi": {
+          "id": "TA85d1OfUvHbQtYE",
+          "name": "account3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Is Approval?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Approval?": {
+      "main": [
+        [
+          {
+            "node": "Get Pending Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Pending Draft": {
+      "main": [
+        [
+          {
+            "node": "Build Calendar Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Calendar Rows": {
+      "main": [
+        [
+          {
+            "node": "Add to Publishing Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to Publishing Calendar": {
+      "main": [
+        [
+          {
+            "node": "Mark Draft Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Draft Approved": {
+      "main": [
+        []
+      ]
+    },
+    "Generate Drafts": {
+      "main": [
+        [
+          {
+            "node": "Parse Drafts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Notify Generation Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Drafts",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Drafts": {
+      "main": [
+        [
+          {
+            "node": "Send Drafts for Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Drafts for Review": {
+      "main": [
+        [
+          {
+            "node": "Save Pending Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "7d88110d-997f-42a2-b2b2-1c01c559b027",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "fdd05abe50c1dfbf6236764359ff86cfd01a676db4690739b91678df144033c8"
+  },
+  "nodeGroups": [
+    {
+      "id": "83e35910-a91f-4bbd-a4e9-24b924cd347a",
+      "name": "Draft posts with AI",
+      "nodeIds": [
+        "87e344a3-5fb8-49b5-8c5b-cf1c9c02a8dd",
+        "bd979fb5-c425-4ca8-a0e7-33639a74c305",
+        "18a2f48e-7549-4502-8104-53db5a023ed4",
+        "38bceefa-dbba-42c0-ab01-f734950a5402"
+      ],
+      "description": "Turns the brief into LinkedIn, X and Instagram drafts; tells you on Telegram if generation fails"
+    },
+    {
+      "id": "4457db76-53a2-47d0-b889-b31c26039909",
+      "name": "Send drafts for review",
+      "nodeIds": [
+        "6fc6cfbc-2bbb-41d8-9056-8bb6233b019e",
+        "6c5af7cb-22ea-4d40-907c-a053800a0333"
+      ],
+      "description": "Posts drafts to your Telegram chat and logs them as pending so an APPROVE reply can find them"
+    },
+    {
+      "id": "8f7b30fb-2644-442f-aa55-1a17d95626d7",
+      "name": "Schedule approved posts",
+      "nodeIds": [
+        "77f12f37-1260-4677-9efd-aa1ccfa00baa",
+        "7934add5-d1d3-49a3-aeb3-519d69743476",
+        "3214bed5-8616-4763-9a0f-f41c1b49451f",
+        "0319313e-886a-4165-98a7-f87e4f40b78e"
+      ],
+      "description": "On APPROVE, picks the pending draft, logs the 3 posts in the calendar sheet and marks the draft approved"
+    }
+  ],
+  "id": "y7ZuxviAasDGDRWK",
+  "tags": []
+}
